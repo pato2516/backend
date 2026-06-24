@@ -29,3 +29,8 @@ def get_loans(db: Session = Depends(get_db)):
             "amt": f"{loan.amount:,.0f}", # Formats to UGX 750,000
         } for loan, user in results
     ]
+
+
+@router.put("/apply-for-loan")
+def apply_for_loan():
+    pass

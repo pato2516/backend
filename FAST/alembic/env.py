@@ -9,6 +9,7 @@ import app.models.user #hi
 from app.models.user import User 
 from app.models.loans import Loan
 from app.models.finance import Saving, ShareCapital
+from app.models.transfers import TransferModel
 
 target_metadata = Base.metadata
 

@@ -4,6 +4,7 @@ from app.api.v1.endpoints import auth
 from app.api.v1.endpoints import dashboard
 from app.api.v1.endpoints import loans
 from fastapi.middleware.cors import CORSMiddleware
+from app.api.v1.endpoints import transfers
 
 app = FastAPI()
 
@@ -22,10 +23,12 @@ app.add_middleware(
     allow_headers=["*"],  # Allows all headers
 )
 
+
 # Include the auth router
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["User Management"])
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Admin Dashboard"])
 app.include_router(loans.router, prefix="/api/v1/loans", tags=["Loans Management"])
+app.include_router(transfers.router, prefix="/api/v1/transfers", tags=["Transfers Management"])
 
 
 

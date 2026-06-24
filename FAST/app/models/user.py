@@ -1,4 +1,5 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy.orm import relationship
 from app.db.session import Base
 from pydantic import BaseModel
 from typing import Optional
@@ -22,3 +23,4 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     is_approved = Column(Boolean, default=False)
     deleted_at = Column(DateTime, nullable=True)
+    transfers = relationship("TransferModel", back_populates="user")

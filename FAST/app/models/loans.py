@@ -10,4 +10,4 @@ class Loan(Base):
     amount = Column(Float)
     status = Column(String) 
     loan_type = Column(String) 
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime, default=datetime.datetime.now())

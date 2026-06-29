@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Column, Float, ForeignKey, Integer, String, Boolean, DateTime, func
 from sqlalchemy.orm import relationship
 from app.db.session import Base
 from pydantic import BaseModel
@@ -24,3 +24,16 @@ class User(Base):
     is_approved = Column(Boolean, default=False)
     deleted_at = Column(DateTime, nullable=True)
     transfers = relationship("TransferModel", back_populates="user")
+
+
+
+class UserDeposit(Base):
+    __tablename__ = "user_deposit"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    full_name = Column(String, nullable=False)
+    phone_number = Column(String, nullable=False)
+    amount = Column(Float, nullable=False)
+    status = Column(String, default="completed")  # 'pending', 'completed', or 'failed'
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

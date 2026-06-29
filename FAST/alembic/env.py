@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.loans import Loan
 from app.models.finance import Saving, ShareCapital
 from app.models.transfers import TransferModel
+from app.models.user_session import UserSession
 
 target_metadata = Base.metadata
 

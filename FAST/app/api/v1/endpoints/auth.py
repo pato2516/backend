@@ -1,6 +1,8 @@
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import func
+from app.models.user_session import UserSession
 from app.core.security import verify_password
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from app.schemas.user import UserCreate, Token, UserResponse
 from app.core.security import get_password_hash, create_access_token
 from sqlalchemy.orm import Session
@@ -14,14 +16,17 @@ from app.api.deps import get_current_user, get_current_admin
 router = APIRouter()
 
 @router.post("/login")
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    # Add these debug lines
+def login(
+    request: Request, 
+    form_data: OAuth2PasswordRequestForm = Depends(), 
+    db: Session = Depends(get_db)
+):
+    # --- Debug Information Hooks ---
     print(f"DEBUG: Incoming username/ID: '{form_data.username}'")
-    # Temporary debug inside login route
     all_users = db.query(User).all()
     print(f"DEBUG: All emails in database: {[u.email for u in all_users]}")
         
-    # 1. Query the user
+    # 1. Query the user matrix
     user = db.query(User).filter(
         (User.email == form_data.username) | 
         (User.national_id == form_data.username)
@@ -33,18 +38,74 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     if not user:
         raise HTTPException(status_code=401, detail="Incorrect email/ID or password")
 
-    # 3. Check password
+    # 3. Check password integrity
     is_password_correct = verify_password(form_data.password, user.hashed_password)
     print(f"DEBUG: Password verification result: {is_password_correct}")
     
     if not is_password_correct:
         raise HTTPException(status_code=401, detail="Incorrect email/ID or password")
 
-    # 4. Check approval
+    # 4. Check approval state
     if not user.is_approved:
         raise HTTPException(status_code=403, detail="Account pending admin approval")
 
-    # 5. Success
+    # === AUTOMATIC USER SESSION TELEMETRY REGISTRATION ===
+    try:
+        print(f"DEBUG: Initializing session tracking for user ID: {user.id}")
+        
+        # Extract and string-parse incoming client terminal properties
+        raw_user_agent = request.headers.get("user-agent", "Unknown Device")
+        ua_lower = raw_user_agent.lower()
+        
+        # Native Engine Browser Matrix
+        if "edg/" in ua_lower: browser = "Edge"
+        elif "chrome/" in ua_lower and "safari/" in ua_lower: browser = "Chrome"
+        elif "firefox/" in ua_lower: browser = "Firefox"
+        elif "safari/" in ua_lower and "chrome/" not in ua_lower: browser = "Safari"
+        else: browser = "Unknown Browser"
+            
+        # Native Engine OS Matrix
+        if "windows" in ua_lower: os_name = "Windows"
+        elif "macintosh" in ua_lower or "mac os" in ua_lower: os_name = "macOS"
+        elif "android" in ua_lower: os_name = "Android"
+        elif "iphone" in ua_lower or "ipad" in ua_lower: os_name = "iOS"
+        elif "linux" in ua_lower: os_name = "Linux"
+        else: os_name = "Unknown OS"
+        
+        device_string = f"{browser} on {os_name}"
+        client_ip = request.client.host if request.client else "127.0.0.1"
+        print(f"DEBUG: Parsed connection details -> Device: {device_string} | IP: {client_ip}")
+
+        # Query existing tracking context row to prevent unique constraints violations
+        existing_session = db.query(UserSession).filter(UserSession.user_id == user.id).first()
+        
+        if existing_session:
+            print(f"DEBUG: Modifying existing session record for user {user.id}")
+            existing_session.login_time = func.now()
+            existing_session.last_active = func.now()
+            existing_session.device_info = device_string
+            existing_session.ip_address = client_ip
+        else:
+            print(f"DEBUG: Constructing new active session row context for user {user.id}")
+            new_session = UserSession(
+                user_id=user.id,
+                device_info=device_string,
+                ip_address=client_ip,
+                login_time=func.now(),
+                last_active=func.now()
+            )
+            db.add(new_session)
+            
+        db.commit() # Push session row transaction state to PostgreSQL
+        print("DEBUG: User session successfully committed to table registries.")
+
+    except Exception as session_err:
+        db.rollback() # Safely roll back transaction context to prevent thread corruption
+        print(f"CRITICAL: Telemetry registration encountered an exception: {str(session_err)}")
+        traceback.print_exc()
+    # =====================================================
+
+    # 5. Success Flow Execution
     access_token = create_access_token(data={"sub": user.email, "role": user.role})
     return {"access_token": access_token, "token_type": "bearer"}
 

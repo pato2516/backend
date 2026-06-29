@@ -11,7 +11,7 @@ from datetime import datetime
 from app.models.user import User
 from app.models.loans import Loan
 from app.api.deps import get_current_user, get_current_admin
-from app.schemas.loans import LoanResponse, ApproveRequest, RejectRequest, ClarificationRequest, LoanStatus
+from app.schemas.loans import LoanApplicationCreate, LoanResponse, ApproveRequest, RejectRequest, ClarificationRequest, LoanStatus
 from app.services.loans_services import verify_admin_role
 
 router = APIRouter()
@@ -33,9 +33,35 @@ def get_loans(db: Session = Depends(get_db)):
     ]
 
 
-@router.put("/apply-for-loan")
-def apply_for_loan():
-    pass
+@router.post("/apply-for-loan", status_code=status.HTTP_201_CREATED)
+def apply_for_loan(
+    payload: LoanApplicationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)  # Assumes you have your auth dependency here
+):
+    """
+    Submit a new loan application.
+    """
+    # 2. Map payload to your SQLAlchemy Loan Model
+    new_loan = Loan(
+        user_id=current_user.id,
+        amount=payload.amount,
+        loan_type=payload.loan_type,
+        # 'status' and 'created_at' will automatically use your model's defaults!
+    )
+    
+    # 3. Commit to database safely
+    try:
+        db.add(new_loan)
+        db.commit()
+        db.refresh(new_loan)
+        return {"message": "Application submitted successfully", "loan_id": new_loan.id}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to submit application due to a database error."
+        )
 
 
 
@@ -131,7 +157,7 @@ async def request_clarification(
         "created_at": datetime.now()
     }
 
-    loan.status = LoanStatus.CLARIFICATION.value
+    db_loan_mock["status"] = LoanStatus.CLARIFICATION.value
     db.commit()
     
     return {

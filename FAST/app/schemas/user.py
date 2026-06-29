@@ -1,5 +1,7 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
+from pydantic import BaseModel, Field, field_validator
+import re
 
 # Used when a user registers
 class UserCreate(BaseModel):
@@ -25,6 +27,20 @@ class Token(BaseModel):
     token_type: str
 
 
+
+
+class MobileMoneyPaymentRequest(BaseModel):
+    amount: float = Field(..., gt=500, description="Deposit amount must be greater than 500 UGX")
+    phone_number: str = Field(..., description="Phone number with country extension format")
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_uganda_msisdn(cls, value: str) -> str:
+        # Validates that it matches the '+2567...' standard sent by the frontend
+        clean_val = value.replace(" ", "")
+        if not re.match(r"^\+256\d{9}$", clean_val):
+            raise ValueError("Phone number must match format: +256XXXXXXXXX (9 digits after code)")
+        return clean_val
 
 
 

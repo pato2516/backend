@@ -64,3 +64,12 @@ class LoanApplicationResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+
+# 1. Define the input validation schema
+class LoanApplicationCreate(BaseModel):
+    amount: float = Field(..., gt=0, description="The principal amount requested")
+    term_months: int = Field(..., gt=0, description="Loan duration in months")
+    purpose: str = Field(..., min_length=3, description="Reason for applying")
+    loan_type: str = Field("Personal", description="Type of loan (e.g., Personal, Business)") # <-- Make sure this line exists!        
